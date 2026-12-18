@@ -1,5 +1,5 @@
 {
-  "name": "product-service",
+  "name": "role-login-lab3",
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
@@ -12,6 +12,6 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "express": "^5.2.1"
+    "express": "^5.3.0"
   }
 }

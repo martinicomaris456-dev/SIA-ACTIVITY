@@ -1,151 +1,179 @@
-const express = require('express');
-const axios = require('axios');
+
+const express = require("express");
+const path = require("path");
 
 const app = express();
 const PORT = 3000;
 
-// URLs of the 3 Spoke Services
-const USER_SERVICE = 'http://localhost:5001';
-const PRODUCT_SERVICE = 'http://localhost:5002';
-const ORDER_SERVICE = 'http://localhost:5003';
-
-// Middleware
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(express.static(path.join(__dirname, "public")));
 
-// ========================================
-// HOME
-// ========================================
-app.get('/', (req, res) => {
-    res.json({
-        message: 'Hub-and-Spoke API Gateway',
-        status: 'running'
+let users = [];
+let nextId = 1;
+
+// Get all users
+app.get("/api/users", (req, res) => {
+  res.json(users);
+});
+
+// Create user
+app.post("/api/users", (req, res) => {
+  const { name, email, password, role } = req.body;
+
+  if (!name || !email || !password || !role) {
+    return res.status(400).json({
+      message: "All fields are required."
     });
-});
+  }
 
-// ========================================
-// GET USERS
-// ========================================
-app.get('/api/users', async (req, res) => {
-    try {
-        const response = await axios.get(`${USER_SERVICE}/users`);
-        res.json(response.data);
-    } catch (error) {
-        res.status(500).json({
-            service: 'User Service',
-            status: 'error',
-            message: error.message
-        });
-    }
-});
-
-// ========================================
-// GET PRODUCTS
-// ========================================
-app.get('/api/products', async (req, res) => {
-    try {
-        const response = await axios.get(`${PRODUCT_SERVICE}/products`);
-        res.json(response.data);
-    } catch (error) {
-        res.status(500).json({
-            service: 'Product Service',
-            status: 'error',
-            message: error.message
-        });
-    }
-});
-
-// ========================================
-// GET ORDERS
-// ========================================
-app.get('/api/orders', async (req, res) => {
-    try {
-        const response = await axios.get(`${ORDER_SERVICE}/orders`);
-        res.json(response.data);
-    } catch (error) {
-        res.status(500).json({
-            service: 'Order Service',
-            status: 'error',
-            message: error.message
-        });
-    }
-});
-
-// ========================================
-// DASHBOARD - AGGREGATE ALL SERVICES
-// ========================================
-app.get('/api/dashboard', async (req, res) => {
-    try {
-        const [users, products, orders] = await Promise.all([
-            axios.get(`${USER_SERVICE}/users`),
-            axios.get(`${PRODUCT_SERVICE}/products`),
-            axios.get(`${ORDER_SERVICE}/orders`)
-        ]);
-
-        res.json({
-            gateway: 'Hub-and-Spoke API Gateway',
-            status: 'success',
-            message: 'All services aggregated successfully',
-            users: users.data,
-            products: products.data,
-            orders: orders.data,
-            timestamp: new Date().toISOString()
-        });
-
-    } catch (error) {
-        res.status(500).json({
-            gateway: 'Hub-and-Spoke API Gateway',
-            status: 'error',
-            message: 'One or more services are unavailable',
-            error: error.message
-        });
-    }
-});
-
-// ========================================
-// STATUS - CHECK ALL SERVICES
-// ========================================
-app.get('/api/status', async (req, res) => {
-
-    const checkService = async (name, url) => {
-        try {
-            await axios.get(`${url}/ping`);
-            return {
-                service: name,
-                status: 'online'
-            };
-        } catch (error) {
-            return {
-                service: name,
-                status: 'offline'
-            };
-        }
-    };
-
-    const results = await Promise.all([
-        checkService('User Service', USER_SERVICE),
-        checkService('Product Service', PRODUCT_SERVICE),
-        checkService('Order Service', ORDER_SERVICE)
-    ]);
-
-    res.json({
-        gateway: 'online',
-        services: results,
-        timestamp: new Date().toISOString()
+  if (!["admin", "staff", "user"].includes(role)) {
+    return res.status(400).json({
+      message: "Invalid role."
     });
+  }
+
+  const existingUser = users.find(
+    user => user.email.toLowerCase() === email.toLowerCase()
+  );
+
+  if (existingUser) {
+    return res.status(409).json({
+      message: "Email already exists."
+    });
+  }
+
+  const newUser = {
+    id: nextId++,
+    name,
+    email,
+    password,
+    role
+  };
+
+  users.push(newUser);
+
+  res.status(201).json({
+    message: "User created successfully.",
+    user: { ...newUser, password: undefined }
+  });
 });
 
-// ========================================
-// START GATEWAY
-// ========================================
+// Get user by ID
+app.get("/api/users/:id", (req, res) => {
+  const user = users.find(
+    user => user.id === Number(req.params.id)
+  );
+
+  if (!user) {
+    return res.status(404).json({
+      message: "User not found."
+    });
+  }
+
+  const { password, ...safeUser } = user;
+  res.json(safeUser);
+});
+
+// Update user
+app.put("/api/users/:id", (req, res) => {
+  const user = users.find(
+    user => user.id === Number(req.params.id)
+  );
+
+  if (!user) {
+    return res.status(404).json({
+      message: "User not found."
+    });
+  }
+
+  const { name, email, password, role } = req.body;
+
+  if (email && users.some(
+    other => other.id !== user.id &&
+      other.email.toLowerCase() === email.toLowerCase()
+  )) {
+    return res.status(409).json({
+      message: "Email already exists."
+    });
+  }
+
+  if (role && !["admin", "staff", "user"].includes(role)) {
+    return res.status(400).json({
+      message: "Invalid role."
+    });
+  }
+
+  if (name !== undefined) user.name = name;
+  if (email !== undefined) user.email = email;
+  if (password !== undefined) user.password = password;
+  if (role !== undefined) user.role = role;
+
+  const { password: hiddenPassword, ...safeUser } = user;
+
+  res.json({
+    message: "User updated successfully.",
+    user: safeUser
+  });
+});
+
+// Delete user
+app.delete("/api/users/:id", (req, res) => {
+  const index = users.findIndex(
+    user => user.id === Number(req.params.id)
+  );
+
+  if (index === -1) {
+    return res.status(404).json({
+      message: "User not found."
+    });
+  }
+
+  users.splice(index, 1);
+
+  res.json({
+    message: "User deleted successfully."
+  });
+});
+
+// Login
+app.post("/api/login", (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({
+      message: "Email and password are required."
+    });
+  }
+
+  const user = users.find(
+    user => user.email.toLowerCase() === email.toLowerCase()
+  );
+
+  if (!user || user.password !== password) {
+    return res.status(401).json({
+      message: "Invalid email or password."
+    });
+  }
+
+  const redirectPaths = {
+    admin: "/admin.html",
+    staff: "/staff.html",
+    user: "/user.html"
+  };
+
+  res.json({
+    message: "Login successful.",
+    name: user.name,
+    role: user.role,
+    redirectTo: redirectPaths[user.role]
+  });
+});
+
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "public", "login.html"));
+});
+
 app.listen(PORT, () => {
-    console.log('========================================');
-    console.log('API GATEWAY STARTED');
-    console.log('========================================');
-    console.log(`Gateway running on port ${PORT}`);
-    console.log('GET /api/dashboard');
-    console.log('GET /api/status');
-    console.log('GET /api/users');
-    console.log('GET /api/products');
-    console.log('GET /api/orders');
-    console.log('========================================');
+  console.log(`Server running at http://localhost:${PORT}`);
 });

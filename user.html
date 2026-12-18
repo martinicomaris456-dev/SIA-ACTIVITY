@@ -1,0 +1,36 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="login-container">
+    <h1>User Dashboard</h1>
+    <p id="welcome">Welcome, User!</p>
+
+    <h3>User Workspace</h3>
+    <p>You are logged in as a regular user.</p>
+    <p>You can access user-related features.</p>
+
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <script>
+    if (sessionStorage.getItem("userRole") !== "user") {
+      window.location.replace("/");
+    } else {
+      document.getElementById("welcome").textContent =
+        "Welcome, " + sessionStorage.getItem("userName") + "!";
+    }
+
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = "/";
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+POST http://localhost:3000/api/calculate
+content-Type:application/application/json
+{
+    "num1":15,
+    "num2":5,
+    "operation": "multiply"
+    }
+    

@@ -1,29 +1,33 @@
 
-const mysql = require('mysql2');
+const mysql = require('mysql2/promise');
+require('dotenv').config();
 
-const db = mysql.createConnection({
+const dbConfig = {
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    port: 3306
+    password: process.env.DB_PASS,
+    port: Number(process.env.DB_PORT)
+};
+
+const pmsDb = mysql.createPool({
+    ...dbConfig,
+    database: 'pms_db',
+    waitForConnections: true,
+    connectionLimit: 10
 });
 
-db.connect((err) => {
-    if (err) {
-        console.error('Database connection failed:', err.message);
-        return;
-    }
-
-    console.log('MySQL Database Connected Successfully!');
-
-    db.query('SELECT DATABASE() AS db, @@port AS port, COUNT(*) AS total FROM users', (err, results) => {
-        if (err) {
-            console.error(err.message);
-            return;
-        }
-        console.log('DATABASE CHECK:', results);
-    });
+const posDb = mysql.createPool({
+    ...dbConfig,
+    database: 'pos_db',
+    waitForConnections: true,
+    connectionLimit: 10
 });
 
-module.exports = db;
+const mdmDb = mysql.createPool({
+    ...dbConfig,
+    database: 'mdm_db',
+    waitForConnections: true,
+    connectionLimit: 10
+});
+
+module.exports = { pmsDb, posDb, mdmDb };
